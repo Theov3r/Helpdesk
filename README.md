@@ -1,31 +1,31 @@
 # Helpdesk
 
-Proste skrypty PowerShell i Python ułatwiające pracę na helpdesku.
+Simple PowerShell and Python scripts that make helpdesk work easier.
 
 ## Domain joiner
 
-Plik: `Domain joiner.ps1`
+File: `Domain joiner.ps1`
 
-Dołącza komputer z Windows do domeny Active Directory i nadaje mu nazwę.
+Joins a Windows computer to an Active Directory domain and sets its name.
 
-**Wymagania:** Windows w wersji Pro, Enterprise lub Education, połączenie z siecią firmową (lub VPN) i konto z prawem dołączania komputerów do domeny.
+**Requirements:** Windows Pro, Enterprise or Education, a connection to the company network (or VPN), and an account allowed to join computers to the domain.
 
-**Użycie:**
+**Usage:**
 
-1. Na początku skryptu zamień `[nazwa domeny]` i `[nazwa komputera]` na swoje wartości.
-2. Otwórz Windows PowerShell jako administrator w folderze ze skryptem.
-3. Uruchom:
+1. At the top of the script, replace `[domain name]` and `[computer name]` with your values.
+2. Open Windows PowerShell as administrator in the folder with the script.
+3. Run:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File ".\Domain joiner.ps1"
    ```
 
-4. Potwierdź dane, zaloguj się kontem domenowym i uruchom komputer ponownie.
+4. Confirm the details, sign in with a domain account and restart the computer.
 
-Wartości można też podać bez edycji pliku:
+You can also pass the values without editing the file:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File ".\Domain joiner.ps1" -Domena "firma.local" -NazwaKomputera "PC-001"
+powershell -ExecutionPolicy Bypass -File ".\Domain joiner.ps1" -Domain "company.local" -ComputerName "PC-001"
 ```
 
-Nie zapisuj w skryptach haseł.
+Do not store passwords in the scripts.

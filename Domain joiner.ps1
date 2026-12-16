@@ -1,78 +1,78 @@
 ﻿# Domain joiner
-# Dołącza komputer do domeny i nadaje mu nazwę.
-# Uruchom w Windows PowerShell jako administrator.
+# Joins the computer to a domain and sets its name.
+# Run in Windows PowerShell as administrator.
 
 param(
-    # ===== ZMIEŃ TE DWIE WARTOŚCI =====
-    [string]$Domena         = "[nazwa domeny]",      # pełna nazwa, np. firma.local
-    [string]$NazwaKomputera = "[nazwa komputera]"    # np. PC-001, maks. 15 znaków
-    # ==================================
+    # ===== CHANGE THESE TWO VALUES =====
+    [string]$Domain       = "[domain name]",     # full name, e.g. company.local
+    [string]$ComputerName = "[computer name]"    # e.g. PC-001, max 15 characters
+    # ===================================
 )
 
-function Zakoncz-Bledem($Tresc) {
-    Write-Host "BŁĄD: $Tresc" -ForegroundColor Red
-    Read-Host "Naciśnij Enter, aby zamknąć"
+function Exit-WithError($Message) {
+    Write-Host "ERROR: $Message" -ForegroundColor Red
+    Read-Host "Press Enter to close"
     exit 1
 }
 
-# --- Sprawdzenie danych ---
-if ($Domena -match '[\[\]]' -or $NazwaKomputera -match '[\[\]]') {
-    Zakoncz-Bledem "Najpierw wpisz nazwę domeny i komputera na początku skryptu."
+# --- Check the values ---
+if ($Domain -match '[\[\]]' -or $ComputerName -match '[\[\]]') {
+    Exit-WithError "First enter the domain name and computer name at the top of the script."
 }
-if ($NazwaKomputera -notmatch '^[A-Za-z0-9]([A-Za-z0-9-]{0,13}[A-Za-z0-9])?$' -or $NazwaKomputera -match '^\d+$') {
-    Zakoncz-Bledem "Nazwa komputera może mieć maks. 15 znaków: litery bez polskich znaków, cyfry i myślnik w środku. Nie może składać się z samych cyfr."
+if ($ComputerName -notmatch '^[A-Za-z0-9]([A-Za-z0-9-]{0,13}[A-Za-z0-9])?$' -or $ComputerName -match '^\d+$') {
+    Exit-WithError "The computer name can have up to 15 characters: letters A-Z, digits and hyphens (not at the start or end). It cannot be digits only."
 }
 
-# --- Sprawdzenie środowiska ---
+# --- Check the environment ---
 if ($PSVersionTable.PSEdition -eq 'Core') {
-    Zakoncz-Bledem "Uruchom skrypt w Windows PowerShell 5.1 (powershell.exe), nie w PowerShell 7 (pwsh)."
+    Exit-WithError "Run this script in Windows PowerShell 5.1 (powershell.exe), not PowerShell 7 (pwsh)."
 }
-$uzytkownik = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
-if (-not $uzytkownik.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    Zakoncz-Bledem "Uruchom PowerShell jako administrator."
+$currentUser = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+if (-not $currentUser.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    Exit-WithError "Run PowerShell as administrator."
 }
-$komputer = Get-CimInstance Win32_ComputerSystem
-if ($komputer.PartOfDomain) {
-    Zakoncz-Bledem "Ten komputer jest już w domenie $($komputer.Domain)."
+$computer = Get-CimInstance Win32_ComputerSystem
+if ($computer.PartOfDomain) {
+    Exit-WithError "This computer is already joined to the domain $($computer.Domain)."
 }
-if (-not (Resolve-DnsName "_ldap._tcp.dc._msdcs.$Domena" -Type SRV -ErrorAction SilentlyContinue)) {
-    Zakoncz-Bledem "Nie znaleziono domeny $Domena. Sprawdź nazwę, sieć lub VPN i ustawienia DNS."
+if (-not (Resolve-DnsName "_ldap._tcp.dc._msdcs.$Domain" -Type SRV -ErrorAction SilentlyContinue)) {
+    Exit-WithError "Domain $Domain was not found. Check the name, the network or VPN, and the DNS settings."
 }
 
-# --- Potwierdzenie ---
-Write-Host "Obecna nazwa: $env:COMPUTERNAME"
-Write-Host "Nowa nazwa:   $NazwaKomputera"
-Write-Host "Domena:       $Domena"
-if ((Read-Host "Kontynuować? (T/N)") -ne 'T') {
-    Write-Host "Anulowano. Nic nie zmieniono."
+# --- Confirmation ---
+Write-Host "Current name: $env:COMPUTERNAME"
+Write-Host "New name:     $ComputerName"
+Write-Host "Domain:       $Domain"
+if ((Read-Host "Continue? (Y/N)") -ne 'Y') {
+    Write-Host "Cancelled. Nothing was changed."
     exit 0
 }
 
-# --- Dołączenie do domeny ---
-# Hasło podajesz w oknie logowania, nie jest nigdzie zapisywane.
-$konto = Get-Credential -Message "Konto z prawem dołączania do domeny, np. login@$Domena"
-if (-not $konto) {
-    Zakoncz-Bledem "Nie podano konta. Nic nie zmieniono."
+# --- Join the domain ---
+# The password is entered in the sign-in window and is not saved anywhere.
+$credential = Get-Credential -Message "Account allowed to join computers to the domain, e.g. user@$Domain"
+if (-not $credential) {
+    Exit-WithError "No account was provided. Nothing was changed."
 }
 
-$parametry = @{
-    DomainName  = $Domena
-    Credential  = $konto
+$joinParams = @{
+    DomainName  = $Domain
+    Credential  = $credential
     ErrorAction = 'Stop'
 }
-# Add-Computer zgłasza błąd, gdy nowa nazwa jest taka sama jak obecna
-if ($NazwaKomputera -ne $env:COMPUTERNAME) {
-    $parametry.NewName = $NazwaKomputera
+# Add-Computer returns an error when the new name is the same as the current one
+if ($ComputerName -ne $env:COMPUTERNAME) {
+    $joinParams.NewName = $ComputerName
 }
 
 try {
-    Add-Computer @parametry
+    Add-Computer @joinParams
 }
 catch {
-    Zakoncz-Bledem $_.Exception.Message
+    Exit-WithError $_.Exception.Message
 }
 
-Write-Host "Gotowe. Zmiany zadziałają po restarcie." -ForegroundColor Green
-if ((Read-Host "Uruchomić komputer ponownie teraz? (T/N)") -eq 'T') {
+Write-Host "Done. The changes will take effect after a restart." -ForegroundColor Green
+if ((Read-Host "Restart the computer now? (Y/N)") -eq 'Y') {
     Restart-Computer -Force
 }
